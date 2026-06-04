@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+
+.env
+
+.chroma/
+chroma/
+data/vectorstore/
+
+.idea/
+.DS_Store
+
+*.log
