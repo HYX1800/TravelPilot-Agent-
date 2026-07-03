@@ -2,7 +2,7 @@ import requests  # 用于从 Streamlit 前端调用 FastAPI 后端
 import streamlit as st  # Streamlit 用于快速构建前端页面
 
 
-BACKEND_URL = "http://127.0.0.1:8010/travel/chat"  # 后端旅行规划接口地址
+BACKEND_URL = "http://127.0.0.1:8010/api/v1/travel/chat"  # 后端旅行规划接口地址
 
 
 st.set_page_config(
@@ -24,13 +24,17 @@ with st.sidebar:
         help="后续用于多轮对话和人机干预状态恢复",
     )  # 会话 ID
 
-    top_k = st.slider(
-        "RAG top_k",
-        min_value=1,
-        max_value=10,
-        value=5,
-        help="后续用于控制知识库检索返回多少条资料",
-    )  # RAG 检索数量
+    planning_mode = st.selectbox(
+        "规划模式",
+        options=["quick", "standard", "deep"],
+        index=1,
+        format_func=lambda value: {
+            "quick": "快速规划",
+            "standard": "标准规划",
+            "deep": "深度规划",
+        }.get(value, value),
+        help="后端会根据规划模式映射 RAG top_k、预算检查和交通建议策略。",
+    )  # 规划模式
 
 
 message = st.text_area(
@@ -50,8 +54,9 @@ if send_button:
         request_payload = {
             "message": message,  # 用户本轮输入
             "session_id": session_id,  # 会话 ID
+            "planning_mode": planning_mode,  # 规划模式
             "previous_state": {},  # 当前阶段还没有多轮状态
-            "top_k": top_k,  # RAG 检索数量
+            "extra_inputs": {},  # 前端结构化输入，后续可从表单收集
         }
 
         try:
@@ -75,21 +80,21 @@ if send_button:
 
             with tab_process:
                 st.subheader("工具调用轨迹")
-                tool_calls = result.get("tool_calls", [])  # 工具调用轨迹列表
+                planning_progress = result.get("data", {}).get("planning_progress", [])
 
-                if tool_calls:
-                    st.json(tool_calls)
+                if planning_progress:
+                    st.json(planning_progress)
                 else:
-                    st.info("当前阶段还没有接入工具调用，后续会在这里展示 Agent 执行过程。")
+                    st.info("当前没有可展示的任务执行进度。")
 
             with tab_sources:
                 st.subheader("RAG 引用来源")
-                sources = result.get("sources", [])  # RAG 引用来源列表
+                references = result.get("data", {}).get("reference_summaries", [])
 
-                if sources:
-                    st.json(sources)
+                if references:
+                    st.json(references)
                 else:
-                    st.info("当前阶段还没有接入 RAG，后续会在这里展示知识库引用来源。")
+                    st.info("当前没有可展示的参考依据。")
 
             with tab_budget:
                 st.subheader("预算分析")

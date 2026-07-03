@@ -1,0 +1,484 @@
+[
+  {
+    "id": "complete_hangzhou_plan",
+    "name": "完整杭州三日旅行规划",
+    "description": "验证完整规划链路：信息抽取、任务拆解、RAG、景点、美食、交通、预算、行程。",
+    "planning_mode": "standard",
+    "turns": [
+      {
+        "message": "我和女朋友从上海去杭州玩 3 天，预算 3000，喜欢自然风景和美食，想轻松一点。",
+        "expect": {
+          "equals": {
+            "primary_intent": "travel_planning",
+            "destination": "杭州",
+            "departure_city": "上海",
+            "need_human_input": false
+          },
+          "contains_all": {
+            "preferences.interests": [
+              "nature",
+              "food"
+            ]
+          },
+          "task_types_include": [
+            "destination_rag",
+            "attraction_recommend",
+            "food_recommend",
+            "transport_suggest",
+            "budget_estimate",
+            "generate_itinerary"
+          ],
+          "task_statuses": {
+            "destination_rag": "success",
+            "attraction_recommend": "success",
+            "food_recommend": "success",
+            "transport_suggest": "success",
+            "budget_estimate": "success",
+            "generate_itinerary": "success"
+          },
+          "min_lengths": {
+            "itinerary.daily_plans": 1,
+            "candidate_foods": 1,
+            "candidate_attractions": 1,
+            "reference_summaries": 1
+          },
+          "not_empty": [
+            "final_answer",
+            "budget_result",
+            "transport_result"
+          ],
+          "error_is_none": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "missing_budget_clarification",
+    "name": "完整规划缺少预算时触发追问",
+    "description": "验证系统不会硬生成不可靠完整方案，而是向用户补预算。",
+    "planning_mode": "standard",
+    "turns": [
+      {
+        "message": "我和女朋友从上海去杭州玩 3 天，喜欢自然风景和美食，想轻松一点。",
+        "expect": {
+          "equals": {
+            "primary_intent": "travel_planning",
+            "destination": "杭州",
+            "departure_city": "上海",
+            "need_human_input": true
+          },
+          "contains_all": {
+            "missing_fields": [
+              "budget"
+            ]
+          },
+          "not_empty": [
+            "human_question",
+            "state_snapshot"
+          ],
+          "error_is_none": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "food_recommend_hangzhou",
+    "name": "杭州美食推荐",
+    "description": "验证旅游问答/美食推荐不会误要求天数、人数和预算。",
+    "planning_mode": "standard",
+    "turns": [
+      {
+        "message": "杭州有什么美食推荐？",
+        "expect": {
+          "equals": {
+            "primary_intent": "food_recommend",
+            "destination": "杭州",
+            "need_human_input": false
+          },
+          "task_types_include": [
+            "destination_rag",
+            "food_recommend"
+          ],
+          "task_statuses": {
+            "destination_rag": "success",
+            "food_recommend": "success"
+          },
+          "min_lengths": {
+            "candidate_foods": 1
+          },
+          "error_is_none": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "transport_suggest_shanghai_to_hangzhou",
+    "name": "上海到杭州交通建议",
+    "description": "验证交通建议链路能识别出发地和目的地。",
+    "planning_mode": "standard",
+    "turns": [
+      {
+        "message": "从上海到杭州怎么去比较方便？",
+        "expect": {
+          "equals": {
+            "primary_intent": "transport_suggest",
+            "destination": "杭州",
+            "departure_city": "上海",
+            "need_human_input": false
+          },
+          "task_types_include": [
+            "destination_rag",
+            "transport_suggest"
+          ],
+          "task_statuses": {
+            "destination_rag": "success",
+            "transport_suggest": "success"
+          },
+          "min_lengths": {
+            "transport_result.recommended_options": 1
+          },
+          "error_is_none": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "budget_conflict_then_accept",
+    "name": "预算冲突后用户接受超预算",
+    "description": "验证多轮 previous_state 恢复和 travel_modify 链路。",
+    "planning_mode": "standard",
+    "turns": [
+      {
+        "message": "我和女朋友从上海去杭州玩 3 天，预算 1000，喜欢自然风景和美食，想轻松一点。",
+        "expect": {
+          "equals": {
+            "primary_intent": "travel_planning",
+            "destination": "杭州",
+            "need_human_input": true,
+            "budget_result.status": "over_budget"
+          },
+          "not_empty": [
+            "human_question",
+            "state_snapshot",
+            "itinerary"
+          ],
+          "error_is_none": true
+        }
+      },
+      {
+        "message": "接受适度超预算，优先保证体验",
+        "use_previous_state": true,
+        "expect": {
+          "equals": {
+            "primary_intent": "travel_modify",
+            "destination": "杭州",
+            "need_human_input": false,
+            "constraints.accept_over_budget": true,
+            "itinerary.optimization.action": "accept_over_budget"
+          },
+          "task_types_include": [
+            "optimize_itinerary",
+            "budget_estimate"
+          ],
+          "task_statuses": {
+            "optimize_itinerary": "success",
+            "budget_estimate": "success"
+          },
+          "error_is_none": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "budget_conflict_then_shorten",
+    "name": "预算冲突后缩短天数",
+    "description": "验证用户反馈能修改 days 并截断 itinerary.daily_plans。",
+    "planning_mode": "standard",
+    "turns": [
+      {
+        "message": "我和女朋友从上海去杭州玩 3 天，预算 1000，喜欢自然风景和美食，想轻松一点。",
+        "expect": {
+          "equals": {
+            "primary_intent": "travel_planning",
+            "need_human_input": true,
+            "budget_result.status": "over_budget"
+          },
+          "error_is_none": true
+        }
+      },
+      {
+        "message": "那就缩短到 2 天",
+        "use_previous_state": true,
+        "expect": {
+          "equals": {
+            "primary_intent": "travel_modify",
+            "destination": "杭州",
+            "days": 2,
+            "itinerary.total_days": 2,
+            "itinerary.optimization.action": "shorten_trip"
+          },
+          "min_lengths": {
+            "itinerary.daily_plans": 2
+          },
+          "max_lengths": {
+            "itinerary.daily_plans": 2
+          },
+          "task_statuses": {
+            "optimize_itinerary": "success",
+            "budget_estimate": "success"
+          },
+          "error_is_none": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "travel_qa_west_lake_duration",
+    "name": "杭州西湖游玩时长问答",
+    "description": "验证旅游问答不会被安排/多久等词误判成完整规划。",
+    "planning_mode": "standard",
+    "turns": [
+      {
+        "message": "杭州西湖适合安排多久？",
+        "expect": {
+          "equals": {
+            "primary_intent": "travel_qa",
+            "destination": "杭州",
+            "need_human_input": false
+          },
+          "task_types_include": [
+            "destination_rag"
+          ],
+          "task_statuses": {
+            "destination_rag": "success"
+          },
+          "min_lengths": {
+            "reference_summaries": 1
+          },
+          "not_empty": [
+            "final_answer"
+          ],
+          "error_is_none": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "budget_check_hangzhou_3day",
+    "name": "杭州三天预算是否够用",
+    "description": "验证预算分析链路不会生成完整 itinerary，但会完成 RAG 和预算估算。",
+    "planning_mode": "standard",
+    "turns": [
+      {
+        "message": "杭州 3 天 2 人预算 3000 够不够？",
+        "expect": {
+          "equals": {
+            "primary_intent": "budget_check",
+            "destination": "杭州",
+            "days": 3,
+            "travelers": 2,
+            "need_human_input": false
+          },
+          "one_of": {
+            "budget_result.status": [
+              "within_budget",
+              "slightly_over_budget",
+              "over_budget"
+            ]
+          },
+          "task_types_include": [
+            "destination_rag",
+            "budget_estimate"
+          ],
+          "task_statuses": {
+            "destination_rag": "success",
+            "budget_estimate": "success"
+          },
+          "not_empty": [
+            "budget_result",
+            "final_answer"
+          ],
+          "error_is_none": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "general_chat_capability",
+    "name": "普通能力说明",
+    "description": "验证普通对话不会误触发工具链。",
+    "planning_mode": "standard",
+    "turns": [
+      {
+        "message": "你能做什么？",
+        "expect": {
+          "equals": {
+            "primary_intent": "general_chat",
+            "need_human_input": false
+          },
+          "max_lengths": {
+            "task_list": 0
+          },
+          "contains_text": {
+            "final_answer": "旅行规划"
+          },
+          "error_is_none": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "extra_inputs_complete_planning",
+    "name": "结构化补充字段完成规划",
+    "description": "验证前端结构化 extra_inputs 可以补足自然语言里缺失的信息，非法 planning_mode 会回退 standard。",
+    "planning_mode": "invalid_mode",
+    "turns": [
+      {
+        "message": "帮我规划一下",
+        "extra_inputs": {
+          "destination": "杭州",
+          "departure_city": "上海",
+          "days": 2,
+          "travelers": 2,
+          "budget": 2500,
+          "preferences": {
+            "interests": [
+              "food"
+            ],
+            "pace": "normal"
+          }
+        },
+        "expect": {
+          "equals": {
+            "primary_intent": "travel_planning",
+            "planning_mode": "standard",
+            "destination": "杭州",
+            "departure_city": "上海",
+            "days": 2,
+            "need_human_input": false
+          },
+          "task_statuses": {
+            "generate_itinerary": "success",
+            "budget_estimate": "success"
+          },
+          "min_lengths": {
+            "itinerary.daily_plans": 1
+          },
+          "error_is_none": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "rag_no_hit_fallback",
+    "name": "RAG 无命中兜底",
+    "description": "验证本地知识库没有目的地资料时，RAG 任务可以跳过，主流程仍返回结构化结果。",
+    "planning_mode": "standard",
+    "turns": [
+      {
+        "message": "我想去火星玩 2 天，2 个人，预算 5000。",
+        "expect": {
+          "equals": {
+            "primary_intent": "travel_planning",
+            "destination": "火星",
+            "need_human_input": false
+          },
+          "task_statuses": {
+            "destination_rag": "skipped",
+            "budget_estimate": "success",
+            "generate_itinerary": "success"
+          },
+          "max_lengths": {
+            "reference_summaries": 0
+          },
+          "not_empty": [
+            "final_answer",
+            "itinerary"
+          ],
+          "error_is_none": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "travel_qa_chengdu_family",
+    "name": "成都亲子旅游问答",
+    "description": "验证新增成都 RAG 资料可支撑亲子问答，且不会误触发完整规划。",
+    "planning_mode": "standard",
+    "turns": [
+      {
+        "message": "成都适合带孩子玩吗？",
+        "expect": {
+          "equals": {
+            "primary_intent": "travel_qa",
+            "destination": "成都",
+            "need_human_input": false
+          },
+          "task_statuses": {
+            "destination_rag": "success"
+          },
+          "min_lengths": {
+            "reference_summaries": 1
+          },
+          "contains_text": {
+            "final_answer": "亲子"
+          },
+          "error_is_none": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "travel_qa_shanghai_bund_night",
+    "name": "上海外滩夜景问答",
+    "description": "验证新增上海资料可支撑城市景观问答。",
+    "planning_mode": "standard",
+    "turns": [
+      {
+        "message": "上海外滩适合晚上去吗？",
+        "expect": {
+          "equals": {
+            "primary_intent": "travel_qa",
+            "destination": "上海",
+            "need_human_input": false
+          },
+          "task_statuses": {
+            "destination_rag": "success"
+          },
+          "min_lengths": {
+            "reference_summaries": 1
+          },
+          "contains_text": {
+            "final_answer": "外滩"
+          },
+          "error_is_none": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "travel_qa_suzhou_garden_duration",
+    "name": "苏州园林游玩节奏问答",
+    "description": "验证新增苏州资料和时长类问答。",
+    "planning_mode": "standard",
+    "turns": [
+      {
+        "message": "苏州拙政园和博物馆一天够吗？",
+        "expect": {
+          "equals": {
+            "primary_intent": "travel_qa",
+            "destination": "苏州",
+            "need_human_input": false
+          },
+          "task_statuses": {
+            "destination_rag": "success"
+          },
+          "contains_text": {
+            "final_answer": "一天"
+          },
+          "error_is_none": true
+        }
+      }
+    ]
+  }
+]

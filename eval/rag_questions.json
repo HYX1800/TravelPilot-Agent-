@@ -1,0 +1,94 @@
+[
+  {
+    "id": "hangzhou_west_lake_duration",
+    "name": "杭州西湖游玩时长召回",
+    "destination": "杭州",
+    "question": "杭州西湖适合安排多久？",
+    "preferences": {
+      "interests": ["nature"],
+      "pace": "relaxed"
+    },
+    "top_k": 5,
+    "expect": {
+      "min_hit_count": 1,
+      "sources_include_any": ["destinations/hangzhou.md"],
+      "context_contains_all": ["西湖", "半天", "一天"],
+      "query_focus": "duration"
+    }
+  },
+  {
+    "id": "hangzhou_food",
+    "name": "杭州美食召回",
+    "destination": "杭州",
+    "question": "杭州有什么本地美食推荐？",
+    "preferences": {
+      "interests": ["food"]
+    },
+    "top_k": 5,
+    "expect": {
+      "min_hit_count": 1,
+      "sources_include_any": ["foods/hangzhou_food.md", "destinations/hangzhou.md"],
+      "context_contains_any": ["片儿川", "东坡肉", "龙井虾仁"],
+      "query_focus": "food"
+    }
+  },
+  {
+    "id": "chengdu_family",
+    "name": "成都亲子资料召回",
+    "destination": "成都",
+    "question": "成都适合带孩子玩吗？",
+    "preferences": {
+      "relationship": "family"
+    },
+    "top_k": 5,
+    "expect": {
+      "min_hit_count": 1,
+      "sources_include_any": ["destinations/chengdu.md"],
+      "context_contains_all": ["成都", "亲子"],
+      "context_contains_any": ["熊猫", "孩子", "家庭"],
+      "query_focus": "family"
+    }
+  },
+  {
+    "id": "shanghai_transport",
+    "name": "上海市内交通资料召回",
+    "destination": "上海",
+    "question": "上海外滩和陆家嘴之间交通怎么安排？",
+    "preferences": {},
+    "top_k": 5,
+    "expect": {
+      "min_hit_count": 1,
+      "sources_include_any": ["transport/shanghai_transport.md", "destinations/shanghai.md"],
+      "context_contains_all": ["上海", "外滩"],
+      "context_contains_any": ["陆家嘴", "地铁", "交通"],
+      "query_focus": "transport"
+    }
+  },
+  {
+    "id": "suzhou_budget",
+    "name": "苏州预算资料召回",
+    "destination": "苏州",
+    "question": "苏州 2 天预算怎么控制？",
+    "preferences": {},
+    "top_k": 5,
+    "expect": {
+      "min_hit_count": 1,
+      "sources_include_any": ["budget/suzhou_budget.md", "destinations/suzhou.md"],
+      "context_contains_all": ["苏州", "预算"],
+      "context_contains_any": ["园林", "门票", "古城漫步"],
+      "query_focus": "budget"
+    }
+  },
+  {
+    "id": "unknown_destination_no_hit",
+    "name": "未知目的地无命中",
+    "destination": "火星",
+    "question": "火星两日游有什么景点？",
+    "preferences": {},
+    "top_k": 5,
+    "expect": {
+      "max_hit_count": 0,
+      "context_empty": true
+    }
+  }
+]
